@@ -20,6 +20,39 @@ TABLES = ["Операции", "Вопросы", "Загрузки", "Журна�
 st.set_page_config(page_title="Мониторинг ИИ-агента бюджета", page_icon=":material/monitoring:", layout="wide")
 
 
+# ---------------------------------------------------------------- стиль графиков как в веб-интерфейсе
+MUTED, FAINT, GRID = "#8b90a3", "#5b6072", "rgba(255,255,255,0.06)"
+
+
+def styled(opt: dict) -> dict:
+    """Тёмное оформление ECharts: прозрачный фон, приглушённые оси, скруглённые столбцы, линии с градиентной заливкой."""
+    axis = {"axisLine": {"lineStyle": {"color": GRID}}, "axisTick": {"show": False},
+            "axisLabel": {"color": MUTED}, "splitLine": {"lineStyle": {"color": GRID}},
+            "nameTextStyle": {"color": FAINT}}
+    for key in ("xAxis", "yAxis"):
+        if key in opt:
+            opt[key] = {**axis, **opt[key], "axisLabel": {**axis["axisLabel"], **opt[key].get("axisLabel", {})}}
+    opt.setdefault("backgroundColor", "transparent")
+    opt.setdefault("textStyle", {"fontFamily": "Inter, sans-serif", "color": MUTED})
+    if "tooltip" in opt:
+        opt["tooltip"] = {"backgroundColor": "#161821", "borderColor": "#2a2d3a", "textStyle": {"color": "#eef0f6"}, **opt["tooltip"]}
+    if "legend" in opt:
+        opt["legend"] = {"textStyle": {"color": MUTED}, "icon": "roundRect", "itemWidth": 10, "itemHeight": 10, **opt["legend"]}
+    for s in opt.get("series", []):
+        if s.get("type") == "bar":
+            s.setdefault("barMaxWidth", 26)
+            s.setdefault("itemStyle", {}).setdefault("borderRadius", [6, 6, 0, 0] if "stack" not in s else 3)
+        if s.get("type") == "line":
+            s.setdefault("smooth", True); s.setdefault("symbol", "circle"); s.setdefault("symbolSize", 6)
+            s.setdefault("lineStyle", {"width": 2.5})
+            s.setdefault("areaStyle", {"color": {"type": "linear", "x": 0, "y": 0, "x2": 0, "y2": 1, "colorStops": [
+                {"offset": 0, "color": "rgba(129,140,248,0.35)"}, {"offset": 1, "color": "rgba(129,140,248,0)"}]}})
+        if "markLine" in s:
+            s["markLine"].setdefault("lineStyle", {"color": "#fbbf24", "type": "dashed", "width": 1.5})
+            s["markLine"].setdefault("label", {}).update({"color": "#fbbf24"})
+    return opt
+
+
 @st.cache_data(ttl="1m", show_spinner="Читаю журнал агента…")
 def load(path: str) -> dict[str, pd.DataFrame]:
     storage = LocalStorage(Path(path))
@@ -35,8 +68,7 @@ def fmt(v, unit: str) -> str:
 def target_chart(df: pd.DataFrame, col: str, m: metrics.Metric, kind: str = "line", height: int = 260) -> None:
     """Недельный ряд метрики с пунктирной линией цели."""
     data = df[["week_label", col]].rename(columns={col: m.name})
-    st.echarts_chart(
-        {
+    st.echarts_chart(styled({
             "tooltip": {"trigger": "axis"},
             "dataset": {"source": data},
             "xAxis": {"type": "category"},
@@ -47,7 +79,7 @@ def target_chart(df: pd.DataFrame, col: str, m: metrics.Metric, kind: str = "lin
                 "markLine": {"symbol": "none", "data": [{"yAxis": m.target, "name": "цель"}],
                              "label": {"formatter": f"цель {'≥' if m.higher_is_better else '≤'} {m.target:g}"}},
             }],
-        },
+        }),
         height=height,
         alt=f"{m.name} по неделям, цель {'не ниже' if m.higher_is_better else 'не выше'} {m.target:g} {m.unit}",
     )
@@ -165,16 +197,15 @@ with st.container(border=True):
               .sort_values("Факт", ascending=False)[["Категория", "Факт", "Лимит"]])
         over = pm[pm["Факт"] > pm["Лимит"]]["Категория"].tolist()
         st.caption(f"Превышены: {', '.join(over)}." if over else "Все категории в пределах лимита.")
-        st.echarts_chart(
-            {
+        st.echarts_chart(styled({
                 "legend": {},
                 "tooltip": {"trigger": "axis", "valueFormatter": "%,d ₽"},
                 "dataset": {"source": pm},
                 "xAxis": {"type": "category", "axisLabel": {"interval": 0, "rotate": 25}},
                 "yAxis": {"type": "value", "name": "₽"},
                 "series": [{"type": "bar", "encode": {"x": "Категория", "y": "Факт"}},
-                           {"type": "bar", "encode": {"x": "Категория", "y": "Лимит"}, "itemStyle": {"opacity": 0.45}}],
-            },
+                           {"type": "bar", "encode": {"x": "Категория", "y": "Лимит"}, "itemStyle": {"color": "#3a3d4d"}}],
+            }),
             height=320,
             alt=f"Траты против лимитов за {month}" + (f", превышены {', '.join(over)}" if over else ", все в пределах"),
         )
@@ -199,17 +230,16 @@ with col5:
         order = list(dict.fromkeys(rw["week_label"]))
         pivot = (rw.pivot_table(index="week_label", columns="status", values="run_id", aggfunc="count", fill_value=0)
                  .reindex(index=order, columns=["Успешно", "С ошибкой"], fill_value=0).reset_index())
-        st.echarts_chart(
-            {
+        st.echarts_chart(styled({
                 "legend": {},
                 "tooltip": {"trigger": "axis"},
                 "dataset": {"source": pivot},
                 "xAxis": {"type": "category"},
                 "yAxis": {"type": "value", "minInterval": 1, "name": "запусков"},
-                "series": [{"type": "bar", "stack": "runs", "encode": {"x": "week_label", "y": "Успешно"}},
+                "series": [{"type": "bar", "stack": "runs", "encode": {"x": "week_label", "y": "Успешно"}, "itemStyle": {"color": "#818cf8"}},
                            {"type": "bar", "stack": "runs", "encode": {"x": "week_label", "y": "С ошибкой"},
-                            "itemStyle": {"decal": {"symbol": "rect", "dashArrayX": [1, 0], "dashArrayY": [2, 4], "rotation": 0.8}}}],
-            },
+                            "itemStyle": {"color": "#fb7185", "decal": {"symbol": "rect", "dashArrayX": [1, 0], "dashArrayY": [2, 4], "rotation": 0.8}}}],
+            }),
             height=260,
             alt=f"Запуски по неделям: {int(runs['has_error'].sum())} из {len(runs)} с ошибкой",
         )
@@ -224,11 +254,11 @@ with col6:
             sp = (stages.pivot_table(index="stage", columns="status", values="count", fill_value=0)
                   .rename(columns={"error": "Ошибки", "warning": "Предупреждения"}).reset_index()
                   .rename(columns={"stage": "Этап"}))
-            series = [{"type": "bar", "stack": "s", "name": c, "encode": {"x": "Этап", "y": c}} for c in sp.columns[1:]]
-            st.echarts_chart(
-                {"legend": {}, "tooltip": {"trigger": "axis"}, "dataset": {"source": sp},
+            series = [{"type": "bar", "stack": "s", "name": c, "encode": {"x": "Этап", "y": c},
+                       "itemStyle": {"color": "#fb7185" if c == "Ошибки" else "#fbbf24"}} for c in sp.columns[1:]]
+            st.echarts_chart(styled({"legend": {}, "tooltip": {"trigger": "axis"}, "dataset": {"source": sp},
                  "xAxis": {"type": "category"}, "yAxis": {"type": "value", "minInterval": 1, "name": "записей"},
-                 "series": series},
+                 "series": series}),
                 height=260,
                 alt="Сбои по этапам: " + ", ".join(f"{r['stage']} — {r['count']}" for _, r in stages.iterrows()),
             )

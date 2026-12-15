@@ -1,0 +1,31 @@
+# Тема в стиле веб-интерфейса (web/src/index.css, тёмный режим): индиго-акцент, тёмные панели, Inter.
+[theme]
+base = "dark"
+primaryColor = "#6366f1"
+linkColor = "#a5b4fc"
+backgroundColor = "#0a0b10"
+secondaryBackgroundColor = "#161821"
+textColor = "#eef0f6"
+borderColor = "#23252f"
+codeBackgroundColor = "#161821"
+codeTextColor = "#c7d2fe"
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+codeFont = "'JetBrains Mono':https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap"
+baseFontSize = 15
+baseRadius = "14px"
+buttonRadius = "10px"
+headingFontSizes = ["2.1rem", "1.45rem", "1.15rem", "1rem", "0.95rem", "0.85rem"]
+headingFontWeights = [700, 700, 650, 600, 600, 600]
+metricValueFontSize = "2rem"
+metricValueFontWeight = 700
+paddingTop = "2rem"
+greenColor = "#34d399"
+redColor = "#fb7185"
+orangeColor = "#fbbf24"
+yellowColor = "#fbbf24"
+blueColor = "#818cf8"
+violetColor = "#a78bfa"
+grayColor = "#8b90a3"
+chartCategoricalColors = ["#818cf8", "#34d399", "#f472b6", "#fbbf24", "#38bdf8", "#a78bfa", "#fb7185", "#2dd4bf"]
+dataframeHeaderBackgroundColor = "#161821"
+dataframeBorderColor = "#23252f"
