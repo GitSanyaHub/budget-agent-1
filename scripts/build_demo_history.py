@@ -1,4 +1,4 @@
-"""Синтетическая история работы агента за 14 недель для дашборда ДЗ 3 (без реальных данных).
+"""Синтетическая история работы агента за полгода (27 недель) для дашборда ДЗ 3 (без реальных данных).
 
 Конвейер запускается по-настоящему (парсинг PDF, сверка, правила, память, вопросы, журнал),
 а модель DeepSeek и человек симулируются, чтобы история была воспроизводимой и бесплатной.
@@ -32,63 +32,71 @@ from budget_agent.pipeline import BudgetAgent  # noqa: E402
 from budget_agent.storage import LocalStorage  # noqa: E402
 from make_demo_statements import OWNER, pdf_bytes, sber_lines  # noqa: E402
 
-# (описание в выписке, категория Сбера, диапазон суммы, раз в неделю, истинная категория)
-REGULAR = [
-    ("PYATEROCHKA 1234 MOSCOW RUS", "Супермаркеты", (-300, -1800), 4, "Продукты"),
-    ("VKUSVILL 1234 MOSCOW RUS", "Супермаркеты", (-400, -1600), 2, "Продукты"),
-    ("WILDBERRIES MOSCOW RUS", "Прочие расходы", (-500, -4000), 1.5, "Покупки и маркетплейсы"),
-    ("YANDEX GO MOSCOW RUS", "Транспорт", (-250, -900), 2, "Такси"),
-    ("METRO MOSKVA RUS", "Транспорт", (-50, -90), 6, "Транспорт"),
-    ("DODO PIZZA MOSCOW RUS", "Рестораны и кафе", (-600, -1500), 1, "Кафе и рестораны"),
-    ("STARS COFFEE MOSCOW RUS", "Рестораны и кафе", (-250, -450), 3, "Кафе и рестораны"),
-    ("LAVKA ZDOROVYA MOSCOW RUS", "Здоровье и красота", (-300, -1200), 0.7, "Здоровье"),
-]
-# Новые продавцы: каждую неделю появляются 1–2, их агент ещё не знает. Однозначные категории Сбера
-# агент берёт сам; «Прочие расходы», «Здоровье и красота», оплата по QR уходят ИИ.
-NEW_POOL = [
-    ("AROMA MARKET MOSCOW RUS", "Супермаркеты", "Продукты"), ("UMAMI BAR MOSCOW RUS", "Рестораны и кафе", "Кафе и рестораны"),
-    ("OOO TK SERVIS MOSCOW RUS", "Прочие расходы", "Прочее"),
-    ("GORZDRAV 77 MOSCOW RUS", "Здоровье и красота", "Здоровье"), ("OZON MOSCOW RUS", "Прочие расходы", "Покупки и маркетплейсы"),
-    ("CINEMA PARK MOSCOW RUS", "Отдых и развлечения", "Досуг и развлечения"),
-    ("IP SMIRNOV MOSCOW RUS", "Здоровье и красота", "Красота и уход"),
-    ("BUKHANKA PEKARNYA MOSCOW RUS", "Рестораны и кафе", "Кафе и рестораны"),
-    ("LITRES MOSCOW RUS", "Прочие расходы", "Подписки и сервисы"), ("FIXPRICE MOSCOW RUS", "Все для дома", "Покупки и маркетплейсы"),
-    ("SPORTMASTER MOSCOW RUS", "Одежда и аксессуары", "Одежда и обувь"),
-    ("PORYADOK 52 MOSCOW RUS", "Все для дома", "Покупки и маркетплейсы"),
-    ("YANDEX AFISHA MOSCOW RUS", "Отдых и развлечения", "Досуг и развлечения"),
-    ("IP ORLOVA MOSCOW RUS", "Прочие расходы", "Прочее"),
-    ("URYUK MOSCOW RUS", "Рестораны и кафе", "Кафе и рестораны"), ("SKYENG MOSCOW RUS", "Образование", "Образование"),
-    ("PODRUZHKA MOSCOW RUS", "Здоровье и красота", "Красота и уход"), ("MAGNOLIYA MOSCOW RUS", "Супермаркеты", "Продукты"),
-    ("TEREMOK MOSCOW RUS", "Рестораны и кафе", "Кафе и рестораны"), ("DNS SHOP MOSCOW RUS", "Все для дома", "Покупки и маркетплейсы"),
-    ("APTEKA RIGLA MOSCOW RUS", "Здоровье и красота", "Здоровье"),
-    ("PLANETA FITNES MOSCOW RUS", "Отдых и развлечения", "Досуг и развлечения"),
-    ("CHITAI-GOROD MOSCOW RUS", "Образование", "Образование"),
-    ("ZOLOTOE YABLOKO MOSCOW RUS", "Здоровье и красота", "Красота и уход"),
-    ("TANUKI MOSCOW RUS", "Рестораны и кафе", "Кафе и рестораны"), ("LENTA 0142 MOSCOW RUS", "Супермаркеты", "Продукты"),
-    ("KUPER", "Оплата по QR–коду СБП", "Продукты"), ("KARO FILM MOSCOW RUS", "Отдых и развлечения", "Досуг и развлечения"),
-]
+CITY = " MOSCOW RUS"
+# Пулы продавцов: (описание в выписке, категория Сбера, истинная категория). Структура и доли — по образцу
+# обезличенной статистики реальной выписки (≈60 кафе, ≈30 магазинов, ≈20 точек по QR), сами продавцы — общеизвестные
+# сети и выдуманные ИП. Однозначные категории Сбера агент берёт сам; «Прочие расходы», «Здоровье и красота»,
+# оплата по QR уходят ИИ, а сомнительное — человеку.
+CAFE = [(m + CITY, "Рестораны и кафе", "Кафе и рестораны") for m in (
+    "SHOKOLADNITSA", "COFFEE LIKE", "STARS COFFEE", "TEREMOK", "VKUSNO I TOCHKA", "ROSTICS", "DODO PIZZA", "TANUKI",
+    "YAKITORIYA", "MU-MU", "KHLEB NASUSHCHNY", "SURF COFFEE", "CINNABON", "BURGER KING", "PRAVDA KOFE", "DABLBI",
+    "ZHAR-PTITSA KAFE", "CHAIHONA N1", "YANDEX EDA", "LAVKA PEKARNYA", "COFIX", "OBED BUFET", "KOFEMANIYA",
+    "GRABLI", "VAREKA", "SHAURMA N1", "BAKERY BAKERS", "ONE PRICE COFFEE", "UMAMI BAR", "URYUK")]
+SUPER = [(m + CITY, "Супермаркеты", "Продукты") for m in (
+    "PYATEROCHKA", "VKUSVILL", "PEREKRESTOK", "MAGNIT", "LENTA", "AZBUKA VKUSA", "DIKSI", "AUCHAN",
+    "SAMOKAT", "YANDEX LAVKA", "VERNYI", "MAGNOLIYA")]
+QR = [(m, "Оплата по QR–коду СБП", c) for m, c in (
+    ("B123 Перекресток", "Продукты"), ("ИП Сидоров Цветы", "Подарки и благотворительность"),
+    ("ИП Ахмедов Фрукты", "Продукты"), ("Шиномонтаж 24", "Транспорт"), ("Химчистка Диана", "Прочее"),
+    ("ИП Ким Кофе-точка", "Кафе и рестораны"), ("Пекарня у дома", "Кафе и рестораны"),
+    ("Барбершоп Бородач", "Красота и уход"), ("Ремонт обуви Мастер", "Прочее"), ("Печать и копии", "Прочее"),
+    ("Кофейня Зерно", "Кафе и рестораны"), ("Рынок Фуд-корт", "Кафе и рестораны"), ("Автомойка Блеск", "Транспорт"),
+    ("Кондитерская Мёд", "Кафе и рестораны"), ("Чебуречная Аппетит", "Кафе и рестораны"))]
+SUBS = [(m + CITY, "Прочие расходы", "Подписки и сервисы") for m in ("KINOPOISK", "YANDEX PLUS", "IVI.RU", "OKKO", "VK MUSIC", "LITRES")]
+FUN = [(m + CITY, "Отдых и развлечения", "Досуг и развлечения") for m in ("STEAMGAMES", "KARO FILM", "CINEMA PARK", "YANDEX AFISHA")]
+CLOTH = [(m + CITY, "Одежда и аксессуары", "Одежда и обувь") for m in ("LAMODA", "GLORIA JEANS", "BEFREE", "SPORTMASTER", "LOVE REPUBLIC", "OSTIN")]
+HEALTH = [(m + CITY, "Здоровье и красота", c) for m, c in (
+    ("APTEKA RIGLA", "Здоровье"), ("APTEKA 36.6", "Здоровье"), ("GORZDRAV", "Здоровье"), ("INVITRO", "Здоровье"),
+    ("BARBERSHOP TOPGUN", "Красота и уход"), ("ZOLOTOE YABLOKO", "Красота и уход"), ("PODRUZHKA", "Красота и уход"))]
+MARKET = [(m + CITY, "Прочие расходы", "Покупки и маркетплейсы") for m in ("WILDBERRIES", "OZON", "YANDEX MARKET", "ALIEXPRESS")]
+HOME = [(m + CITY, "Все для дома", "Покупки и маркетплейсы") for m in ("FIXPRICE", "DNS SHOP", "LEROY MERLIN", "IKEA FAMILY")]
+TAXI = [(m + CITY, "Транспорт", "Такси") for m in ("YANDEX GO", "CITYMOBIL")]
+STUDY = [(m + CITY, "Образование", "Образование") for m in ("SKYENG", "CHITAI-GOROD")]
+PEOPLE = ["Перевод для С. Ольга Петровна", "Перевод для К. Дмитрий Андреевич", "Перевод для М. Анна Сергеевна",
+          "Перевод для Л. Игорь Викторович", "Перевод для Р. Мария Олеговна"]
+IN_PEOPLE = ["Перевод от К. Дмитрий Андреевич", "Перевод от М. Анна Сергеевна", "Перевод от В. Павел Ильич"]
+SOCHI = [(m + " SOCHI RUS", "Рестораны и кафе", "Кафе и рестораны") for m in ("KAFE PRIMORSKOE", "STOLOVAYA NA NABEREZHNOY", "RESTORAN MAYAK")]
 OWN_SHORT = f"{OWNER.split()[0][0]}. {' '.join(OWNER.split()[1:])}"
-MONTHLY = [
-    (5, "Прочие операции", "Заработная плата", 120000.0), (6, "Отдых и развлечения", "SPIRITFIT MOSCOW RUS", -2500.0),
-    (8, "Коммунальные платежи, связь, интернет.", "MEGAFON MOSCOW RUS", -600.0),
-    (10, "Прочие операции", "CSHBCK_АО НСПК", 350.0),
-    (10, "Прочие операции", "SBERBANK ONL@IN KARTA-VKLAD", -15000.0),
-    (12, "Прочие расходы", "KINOPOISK MOSCOW RUS", -299.0),
-    (15, "Перевод с карты", "Перевод для С. Ольга Петровна", -3000.0),
-    (18, "Перевод СБП", f"Перевод для {OWN_SHORT}", -10000.0),
-    (21, "Перевод СБП", "Перевод из T-Bank", 2500.0),
-    (25, "Перевод СБП", "Перевод в T-Bank", -20000.0),
+FIXED_TRUTH = {
+    "ZHKU MOSKVA EPD": "Жильё и ЖКХ", "MEGAFON" + CITY: "Связь и интернет", "ROSTELEKOM INTERNET": "Связь и интернет",
+    "SPIRITFIT" + CITY: "Здоровье", "RZD ONLINE" + CITY: "Путешествия", "OSTROVOK.RU" + CITY: "Путешествия",
+    "Перевод в T-Bank": "Перевод себе",
+}
+# Новые продавцы, впервые появившиеся в нужные недели: на неделе сбоя ИИ (чтобы fallback сработал)
+# и в последний месяц (чтобы у ИИ были свежие решения и вопросы человеку).
+LATE_NEW = [
+    (datetime(2026, 8, 13, 18, 20), "Оплата по QR–коду СБП", "Ветклиника Айболит", -2300.0, "Прочее"),
+    (datetime(2026, 8, 14, 12, 40), "Прочие расходы", "MEGAMARKET" + CITY, -3490.0, "Покупки и маркетплейсы"),
+    (datetime(2026, 11, 12, 19, 5), "Прочие расходы", "SBERZVUK" + CITY, -199.0, "Подписки и сервисы"),
+    (datetime(2026, 11, 18, 13, 30), "Здоровье и красота", "APTEKA ZDOROV.RU" + CITY, -1240.0, "Здоровье"),
+    (datetime(2026, 11, 21, 15, 10), "Прочие расходы", "YANDEX MARKET PVZ" + CITY, -2870.0, "Покупки и маркетплейсы"),
+    (datetime(2026, 11, 26, 20, 15), "Оплата по QR–коду СБП", "Каток Парк Горького", -900.0, "Досуг и развлечения"),
+    (datetime(2026, 12, 2, 18, 45), "Оплата по QR–коду СБП", "Ёлочный базар", -2500.0, "Прочее"),
+    (datetime(2026, 12, 4, 13, 0), "Здоровье и красота", "INVITRO LAB" + CITY, -1850.0, "Здоровье"),
 ]
-MONTHLY_TRUTH = {"MEGAFON": "Связь и интернет", "KINOPOISK": "Подписки и сервисы",
-                 "ПЕРЕВОД: Т-БАНК": "Перевод себе"}
+POOLS = CAFE + SUPER + QR + SUBS + FUN + CLOTH + HEALTH + MARKET + HOME + TAXI + STUDY + SOCHI + [(d, c, t) for _, c, d, _, t in LATE_NEW]
 # ИИ уверенно ошибается на этих продавцах — человек потом исправит (метрика точности)
-AI_MISTAKES = {"LAVKA ZDOROVYA": "Продукты", "IP SMIRNOV": "Прочее", "KUPER": "Такси"}
+AI_MISTAKES = {"BARBERSHOP TOPGUN": "Здоровье", "INVITRO": "Прочее", "YANDEX PLUS": "Досуг и развлечения"}
+KNOWN_CHAINS = {"OZON", "WILDBERRIES", "YANDEX", "ALIEXPRESS", "APTEKA", "GORZDRAV", "INVITRO", "PODRUZHKA",
+                "ZOLOTOE", "BARBERSHOP", "KINOPOISK", "IVI", "OKKO", "VK", "LITRES", "MEGAFON", "ROSTELEKOM",
+                "SPIRITFIT", "ZHKU", "LAMODA", "MEGAMARKET", "SBERZVUK", "SPORTMASTER", "FIXPRICE", "DNS", "LEROY", "IKEA"}
 
-START = datetime(2026, 9, 1)
-WEEKS = 14
-SKIPPED_WEEK = 10  # человек пропустил загрузку, следующая неделя захватывает две
-LLM_DOWN_WEEK = 6
-WRONG_FILE_WEEK = 8
+START = datetime(2026, 6, 1)
+WEEKS = 27
+VACATION = (datetime(2026, 7, 10), datetime(2026, 7, 24))
+SKIPPED_WEEK = 19  # человек пропустил загрузку, следующая неделя захватывает две
+LLM_DOWN_WEEK = 11
+WRONG_FILE_WEEK = 15
 
 
 def merchant_key(desc: str) -> str:
@@ -97,24 +105,83 @@ def merchant_key(desc: str) -> str:
 
 
 def generate_ops(rnd: random.Random) -> list[tuple[datetime, str, str, float]]:
-    ops = []
-    day = START
-    end = START + timedelta(weeks=WEEKS)
-    new_iter = iter(NEW_POOL)
+    """Полгода трат: ежедневные покупки с логнормальным разбросом сумм, зарплата и аванс, ЖКХ, связь,
+    переводы людям и себе, наличные, отпуск в июле, возвраты."""
+    ops: list[tuple[datetime, str, str, float]] = []
+
+    def at(day: datetime, h0: int = 8, h1: int = 22) -> datetime:
+        return day.replace(hour=rnd.randint(h0, h1), minute=rnd.randint(0, 59))
+
+    def amt(med: float, lo: float, hi: float) -> float:
+        return round(min(hi, max(lo, rnd.lognormvariate(0, 0.6) * med)), 2)
+
+    def buy(day: datetime, pool: list, med: float, lo: float, hi: float) -> None:
+        desc, cat, _ = rnd.choice(pool)
+        ops.append((at(day), cat, desc, -amt(med, lo, hi)))
+
+    day, end = START, START + timedelta(weeks=WEEKS)
     while day < end:
-        for dom, cat, desc, amt in MONTHLY:
-            if day.day == dom:
-                ops.append((day.replace(hour=rnd.randint(9, 21), minute=rnd.randint(0, 59)), cat, desc, amt))
-        for desc, cat, (lo, hi), per_week, _ in REGULAR:
-            if rnd.random() < per_week / 7:
-                ops.append((day.replace(hour=rnd.randint(8, 22), minute=rnd.randint(0, 59)), cat, desc,
-                            round(rnd.uniform(hi, lo), 2)))
-        if day.weekday() in (2, 5) and rnd.random() < 0.85:  # новые места 1–2 раза в неделю
-            pick = next(new_iter, None)
-            if pick:
-                ops.append((day.replace(hour=rnd.randint(10, 21), minute=rnd.randint(0, 59)), pick[1], pick[0],
-                            -round(rnd.uniform(300, 3000), 2)))
+        weekend, away = day.weekday() >= 5, VACATION[0] <= day < VACATION[1]
+        p = lambda per_week: rnd.random() < per_week / 7  # noqa: E731
+        if p(5 if weekend else 3):
+            buy(day, SOCHI if away else CAFE, 1100 if away else 420, 150, 4500)
+        if p(4.5):
+            buy(day, SUPER, 780, 90, 6000)
+        if not away and p(6):
+            ops.append((at(day, 7, 21), "Транспорт", "METRO MOSKVA RUS", -rnd.choice([50.0, 54.0, 62.0])))
+        if p(1.6):
+            buy(day, TAXI, 420, 120, 2200)
+        if p(1.4):
+            buy(day, QR, 560, 130, 2400)
+        if p(1.2):
+            buy(day, MARKET, 1300, 250, 9000)
+        if p(0.4):
+            buy(day, HOME, 1500, 200, 12000)
+        if p(0.35):
+            buy(day, SUBS, 299, 99, 899)
+        if p(0.35):
+            buy(day, FUN, 600, 200, 3000)
+        if p(0.3):
+            buy(day, CLOTH, 3500, 900, 9000)
+        if p(0.6):
+            buy(day, HEALTH, 1000, 250, 4000)
+        if p(0.1):
+            buy(day, STUDY, 1200, 400, 4500)
+        if p(0.8):
+            ops.append((at(day), "Перевод с карты", rnd.choice(PEOPLE), -float(rnd.choice([300, 500, 700, 1000, 1500, 2000, 3000]))))
+        if p(0.4):
+            ops.append((at(day), "Перевод СБП", rnd.choice(IN_PEOPLE), float(rnd.choice([500, 1000, 1500, 2600, 4000]))))
+        d = day.day
+        if d == 10:
+            ops.append((at(day, 9, 11), "Прочие операции", "Заработная плата", float(rnd.choice([118500, 121000, 124300, 126800]))))
+        if d == 25:
+            ops.append((at(day, 9, 11), "Прочие операции", "Аванс по заработной плате", 52000.0))
+        if d == 3:
+            ops.append((at(day), "Коммунальные платежи, связь, интернет.", "ZHKU MOSKVA EPD", -amt(6800, 5200, 9500)))
+        if d == 8:
+            ops.append((at(day), "Коммунальные платежи, связь, интернет.", "MEGAFON" + CITY, -650.0))
+        if d == 14:
+            ops.append((at(day), "Коммунальные платежи, связь, интернет.", "ROSTELEKOM INTERNET", -700.0))
+        if d == 6:
+            ops.append((at(day), "Здоровье и красота", "SPIRITFIT" + CITY, -2900.0))
+        if d == 12:
+            ops.append((at(day, 9, 12), "Прочие операции", "CSHBCK_АО НСПК", float(rnd.randint(280, 900))))
+        if d == 11:
+            ops.append((at(day), "Прочие операции", "SBERBANK ONL@IN KARTA-VKLAD", -20000.0))
+        if d == 20:
+            ops.append((at(day), "Перевод СБП", f"Перевод для {OWN_SHORT}", -float(rnd.choice([5000, 10000, 15000]))))
+        if d == 26:
+            ops.append((at(day), "Перевод СБП", "Перевод в T-Bank", -float(rnd.choice([10000, 20000]))))
+        if d == 17 and rnd.random() < 0.4:
+            ops.append((at(day), "Выдача наличных", "ATM SBERBANK 6000123", -float(rnd.choice([3000, 5000, 10000]))))
         day += timedelta(days=1)
+    ops += [(datetime(2026, 6, 20, 14, 5), "Путешествия", "RZD ONLINE" + CITY, -8740.0),
+            (datetime(2026, 6, 22, 19, 30), "Путешествия", "OSTROVOK.RU" + CITY, -31200.0),
+            (datetime(2026, 7, 23, 12, 0), "Путешествия", "RZD ONLINE" + CITY, -8740.0),
+            (datetime(2026, 8, 5, 18, 0), "Возврат, отмена операции", "WILDBERRIES" + CITY, 2490.0),
+            (datetime(2026, 10, 7, 11, 0), "Возврат, отмена операции", "LAMODA" + CITY, 3990.0),
+            (datetime(2026, 9, 2, 13, 0), "Внесение наличных", "ATM SBERBANK 6000123", 15000.0)]
+    ops += [(when, cat, desc, amount) for when, cat, desc, amount, _ in LATE_NEW]
     return sorted(ops)
 
 
@@ -141,9 +208,7 @@ class SimulatedLLM:
                 items.append({"key": key, "op_type": "Расход", "category": AI_MISTAKES[key], "confidence": 0.86, "reason": "по названию"})
                 continue
             truth = self.truth.get(key, "Прочее")
-            known = key.split()[0] in {"OZON", "GORZDRAV", "LITRES", "SPORTMASTER", "TEREMOK", "TANUKI", "LENTA",
-                                       "DNS", "SKYENG", "KINOPOISK", "AFISHA", "SPIRITFIT", "MEGAFON", "PODRUZHKA",
-                                       "RIGLA", "APTEKA", "CHITAI-GOROD", "KARO", "CINEMA", "WILDBERRIES"}
+            known = key.split()[0] in KNOWN_CHAINS
             conf = round(self.rnd.uniform(0.8, 0.97) if known else self.rnd.uniform(0.35, 0.7), 2)
             op_type = "Перевод себе" if truth == "Перевод себе" else ("Доход" if p["направление"] == "зачисление" else "Расход")
             items.append({"key": key, "op_type": op_type, "category": "" if truth == "Перевод себе" else truth,
@@ -160,8 +225,7 @@ def build(seed: int = 11) -> None:
     settings = load_settings()
     agent = BudgetAgent(LocalStorage(DB), settings)
     ops = generate_ops(rnd)
-    truth = ({merchant_key(d): c for d, _, _, _, c in REGULAR} | {merchant_key(d): c for d, _, c in NEW_POOL}
-             | MONTHLY_TRUTH)
+    truth = {merchant_key(d): c for d, _, c in POOLS} | {merchant_key(d): c for d, c in FIXED_TRUTH.items()}
     llm = SimulatedLLM(truth, rnd)
     agent._llm = llm
     pending_corrections: list[str] = []

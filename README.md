@@ -149,7 +149,7 @@ BUDGET_DB=demo/demo.sqlite scripts/run_web.sh   # на синтетическо�
 - `dashboard.py` — дашборд: карточки метрик с целями, недельные графики с линией цели, план–факт по лимитам, доля упавших запусков, сбои по этапам, журнал ошибок.
 
 ```bash
-.venv/bin/python scripts/build_demo_history.py   # синтетическая история за 14 недель → demo/demo.sqlite
+.venv/bin/python scripts/build_demo_history.py   # синтетическая история за полгода (27 недель) → demo/demo.sqlite
 .venv/bin/streamlit run dashboard.py
 ```
 
