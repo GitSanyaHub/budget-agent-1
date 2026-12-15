@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+*.env
+credentials*.json
+service_account*.json
+data/
+выписки/
+*.sqlite
+*.db
+.streamlit/secrets.toml
+.DS_Store
+!demo/demo.sqlite
+demo/sber_broken_demo.pdf
